@@ -1,0 +1,95 @@
+{
+  "ai": {
+    "provider": "gemini",
+    "model": "gemini-3.1-flash-lite",
+    "api_key_env": "GOOGLE_API_KEY",
+    "temperature": 0.3,
+    "max_tokens": 8192,
+    "throttle_sec": 4.5,
+    "languages": [
+      "zh"
+    ],
+    "analysis_concurrency": 1,
+    "enrichment_concurrency": 1
+  },
+  "processing": {
+    "profiles_dir": "profiles",
+    "default_profile": "tech-news",
+    "profile_settings": {
+      "tech-blog": {"threshold": 5.0, "topic_dedup": false},
+      "tech-news": {"threshold": 6.5, "topic_dedup": true},
+      "community": {"threshold": 6.0, "topic_dedup": true},
+      "oss-trending": {"threshold": 5.0, "topic_dedup": false}
+    }
+  },
+  "email": {
+    "enabled": true,
+    "smtp_server": "smtp.gmail.com",
+    "smtp_port": 465,
+    "smtp_username": null,
+    "imap_enabled": false,
+    "imap_server": "",
+    "imap_port": 993,
+    "email_address": "${GMAIL_ADDRESS}",
+    "password_env": "GMAIL_APP_PASSWORD",
+    "sender_name": "Cyber Report"
+  },
+  "sources": {
+    "rss": [
+      {"name": "NVIDIA Blog", "url": "https://blogs.nvidia.com/feed/", "enabled": true, "category": "src-nvidia", "profile": "tech-blog"},
+      {"name": "Google Research Blog", "url": "https://research.google/blog/rss/", "enabled": true, "category": "src-google-research", "profile": "tech-blog"},
+      {"name": "Google DeepMind Blog", "url": "https://deepmind.google/blog/rss.xml", "enabled": true, "category": "src-deepmind", "profile": "tech-blog"},
+      {"name": "Google Blog", "url": "https://blog.google/rss/", "enabled": true, "category": "src-google-blog", "profile": ["tech-blog", "tech-news"]},
+      {"name": "Hugging Face Blog", "url": "https://huggingface.co/blog/feed.xml", "enabled": true, "category": "src-huggingface", "profile": "tech-blog"},
+      {"name": "Simon Willison", "url": "https://simonwillison.net/atom/everything/", "enabled": true, "category": "src-simonw", "profile": ["tech-blog", "tech-news"]},
+      {"name": "OpenAI News", "url": "https://openai.com/news/rss.xml", "enabled": true, "category": "src-openai", "profile": "tech-news"},
+      {"name": "Anthropic News", "url": "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_news.xml", "enabled": true, "category": "src-anthropic", "profile": "tech-news"},
+      {"name": "TechCrunch", "url": "https://techcrunch.com/feed/", "enabled": true, "category": "src-techcrunch", "profile": "tech-news"},
+      {"name": "The Decoder", "url": "https://the-decoder.com/feed/", "enabled": true, "category": "src-decoder", "profile": "tech-news"},
+      {"name": "404 Media", "url": "https://www.404media.co/rss", "enabled": true, "category": "src-404media", "profile": "tech-news"},
+      {"name": "MIT Technology Review", "url": "https://www.technologyreview.com/feed/", "enabled": true, "category": "src-mittr", "profile": "tech-news"},
+      {"name": "arXiv cs.CL", "url": "https://rss.arxiv.org/rss/cs.CL", "enabled": false, "category": "src-arxiv", "profile": "tech-news"},
+      {"name": "GitHub 本周新星", "url": "http://127.0.0.1:8765/github-trending.xml", "enabled": true, "category": "src-github", "profile": "oss-trending"}
+    ],
+    "hackernews": {"enabled": true, "fetch_top_stories": 30, "min_score": 150, "category": "src-hn", "profile": "community"},
+    "reddit": {
+      "enabled": true,
+      "fetch_comments": 5,
+      "subreddits": [
+        {"subreddit": "artificial", "sort": "top", "time_filter": "day", "fetch_limit": 15, "min_score": 50, "category": "src-reddit", "profile": "community"},
+        {"subreddit": "LocalLLaMA", "sort": "top", "time_filter": "day", "fetch_limit": 15, "min_score": 100, "category": "src-reddit", "profile": "community"},
+        {"subreddit": "n8n", "sort": "top", "time_filter": "day", "fetch_limit": 10, "min_score": 50, "category": "src-reddit", "profile": "community"},
+        {"subreddit": "worldnews", "sort": "top", "time_filter": "day", "fetch_limit": 10, "min_score": 2000, "category": "src-reddit-world", "profile": "community"}
+      ],
+      "users": []
+    },
+    "github": [],
+    "telegram": {"enabled": false, "channels": []}
+  },
+  "collection": {"time_window_hours": 24},
+  "digest": {
+    "max_items": 22,
+    "profile_order": ["tech-blog", "tech-news", "community", "oss-trending"],
+    "group_by": "category",
+    "category_groups": {
+      "nvidia": {"name": "NVIDIA", "limit": 2, "categories": ["src-nvidia"]},
+      "google": {"name": "Google 系", "limit": 3, "categories": ["src-google-research", "src-deepmind", "src-google-blog"]},
+      "hf": {"name": "Hugging Face", "limit": 2, "categories": ["src-huggingface"]},
+      "simonw": {"name": "Simon Willison", "limit": 2, "categories": ["src-simonw"]},
+      "labs": {"name": "OpenAI/Anthropic", "limit": 3, "categories": ["src-openai", "src-anthropic"]},
+      "techcrunch": {"name": "TechCrunch", "limit": 2, "categories": ["src-techcrunch"]},
+      "decoder": {"name": "The Decoder", "limit": 2, "categories": ["src-decoder"]},
+      "404": {"name": "404 Media", "limit": 1, "categories": ["src-404media"]},
+      "mittr": {"name": "MIT TR", "limit": 1, "categories": ["src-mittr"]},
+      "arxiv": {"name": "arXiv", "limit": 2, "categories": ["src-arxiv"]},
+      "hn": {"name": "Hacker News", "limit": 3, "categories": ["src-hn"]},
+      "reddit": {"name": "Reddit AI", "limit": 2, "categories": ["src-reddit"]},
+      "worldnews": {"name": "r/worldnews", "limit": 1, "categories": ["src-reddit-world"]},
+      "github": {"name": "GitHub", "limit": 3, "categories": ["src-github"]}
+    },
+    "default_group": "other",
+    "default_group_limit": 2
+  },
+  "webhook": {"enabled": false},
+  "wechat": {"enabled": false}
+}

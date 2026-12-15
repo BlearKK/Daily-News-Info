@@ -1,0 +1,75 @@
+name: Cyber Report (Horizon)
+
+on:
+  schedule:
+    # GitHub 定时任务用 UTC。22:00 UTC = 东京时间 07:00。
+    # GitHub 高峰期常晚 10–60 分钟，加上运行约 15 分钟，邮件一般在 07:15–08:30 之间到。
+    - cron: '0 22 * * *'
+  workflow_dispatch:        # 允许在 Actions 页面手动点“Run workflow”
+
+concurrency:
+  group: cyber-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write       # 让内置 GITHUB_TOKEN 能把日报提交回仓库
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.26"
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Prepare config and recipient list
+        env:
+          REPORT_TO: ${{ secrets.REPORT_TO }}
+        run: |
+          cp data/config.github.json data/config.json
+          # 收件人只放在 Secret 里，不提交进仓库
+          python3 -c "import json,os; json.dump([os.environ['REPORT_TO']], open('data/subscribers.json','w'))"
+
+      - name: Build GitHub trending feed and serve it locally
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/github_trending_feed.py feed/github-trending.xml
+          nohup python3 -m http.server 8765 --bind 127.0.0.1 --directory feed > /tmp/feed.log 2>&1 &
+          sleep 2 && curl -sf http://127.0.0.1:8765/github-trending.xml > /dev/null
+
+      - name: Run Horizon
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: uv run horizon --hours 24
+
+      - name: Save report to reports/ (same naming as n8n)
+        run: |
+          mkdir -p reports
+          SRC=$(ls -t data/summaries/*-zh.md | head -1)
+          DEST="reports/$(TZ=Asia/Tokyo date "+%m-%b %-d, %Y-%H")-news.md"
+          cp "$SRC" "$DEST"
+          echo "REPORT_FILE=$DEST" >> "$GITHUB_ENV"
+
+      - name: Commit report and history
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          # data/summaries 在 .gitignore 里，用 -f 存下来，给 Horizon 写“背景”时查历史日报用
+          git add "$REPORT_FILE"
+          git add -f data/summaries/*.md
+          git commit -m "Cyber Report $(TZ=Asia/Tokyo date +%m/%d/%Y)" || echo "nothing to commit"
+          git push
