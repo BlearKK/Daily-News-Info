@@ -1146,6 +1146,7 @@ class HorizonOrchestrator:
             console=self.console,
             tools=ToolRegistry(self.storage.summaries_dir),
             concurrency=self.config.ai.enrichment_concurrency,
+            throttle_sec=self.config.ai.throttle_sec,
         )
         result = await enricher.enrich_batch(items)
         self.console.print(

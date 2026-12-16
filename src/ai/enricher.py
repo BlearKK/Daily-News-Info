@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional, TypeVar
 
@@ -123,8 +124,13 @@ class ContentEnricher:
         tools: Optional[ToolRegistry] = None,
         *,
         concurrency: int = 1,
+        throttle_sec: float = 0.0,
     ):
         self.client = ai_client
+        # Minimum gap between AI calls, so free-tier per-minute limits are not exceeded.
+        self.throttle_sec = max(throttle_sec, 0.0)
+        self._throttle_lock = asyncio.Lock()
+        self._last_call = 0.0
         self.profiles = profiles
         self.languages = languages
         self.console = console or Console(stderr=True)
@@ -148,6 +154,12 @@ class ContentEnricher:
         stop=stop_after_attempt(3), wait=wait_exponential(min=2, max=10), reraise=True,
     )
     async def _complete(self, **kwargs: Any) -> str:
+        if self.throttle_sec > 0:
+            async with self._throttle_lock:
+                wait = self._last_call + self.throttle_sec - time.monotonic()
+                if wait > 0:
+                    await asyncio.sleep(wait)
+                self._last_call = time.monotonic()
         return await self.client.complete(**kwargs)
 
     async def _complete_model(

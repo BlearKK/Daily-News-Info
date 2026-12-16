@@ -2,9 +2,10 @@ name: Cyber Report (Horizon)
 
 on:
   schedule:
-    # GitHub 定时任务用 UTC。22:00 UTC = 东京时间 07:00。
-    # GitHub 高峰期常晚 10–60 分钟，加上运行约 15 分钟，邮件一般在 07:15–08:30 之间到。
-    - cron: '0 22 * * *'
+    # GitHub 定时任务用 UTC。21:23 UTC = 东京时间 06:23。
+    # 避开整点：GitHub 在整点排队最挤，定时任务常被推迟甚至跳过。
+    # 加上运行约 15 分钟和可能的延迟，邮件一般在 07:00 前后到。
+    - cron: '23 21 * * *'
   workflow_dispatch:        # 允许在 Actions 页面手动点“Run workflow”
 
 concurrency:
