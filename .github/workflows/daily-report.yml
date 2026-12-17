@@ -2,10 +2,14 @@ name: Cyber Report (Horizon)
 
 on:
   schedule:
-    # GitHub 定时任务用 UTC。21:23 UTC = 东京时间 06:23。
-    # 避开整点：GitHub 在整点排队最挤，定时任务常被推迟甚至跳过。
-    # 加上运行约 15 分钟和可能的延迟，邮件一般在 07:00 前后到。
+    # GitHub 定时任务用 UTC，而且常被推迟几个小时，甚至跳过。
+    # 所以设三个时间点，哪个先跑成就用哪个；后面的发现当天日报已存在就直接跳过。
+    #   21:23 UTC = 东京 06:23（主）
+    #   22:17 UTC = 东京 07:17（备用）
+    #   23:41 UTC = 东京 08:41（备用）
     - cron: '23 21 * * *'
+    - cron: '17 22 * * *'
+    - cron: '41 23 * * *'
   workflow_dispatch:        # 允许在 Actions 页面手动点“Run workflow”
 
 concurrency:
@@ -13,7 +17,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    # 定时触发时，先看仓库里是否已有今天（东京日期）的日报；有就不再跑，避免重复发邮件。
+    # 手动点 Run workflow 不受影响，总是会跑。
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          TODAY="$(TZ=Asia/Tokyo date "+%m-%b %-d, %Y")-"
+          # 读最新的 main（而不是本次触发时的旧提交），这样排队等待的备用运行也能看到刚提交的日报
+          if gh api "repos/${{ github.repository }}/contents/reports?ref=main" --jq '.[].name' | grep -qF "$TODAY"; then
+            echo "今天的日报已存在，跳过：$TODAY"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   report:
+    needs: check
+    if: needs.check.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
